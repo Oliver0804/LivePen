@@ -5,7 +5,7 @@
 ![畫圖與按鍵效果（自製背景示意圖）](docs/images/效果-畫圖與按鍵.png)
 
 - 箭頭、直線、自由筆跡，7 種顏色，放開後慢慢淡出
-- 顯示 ⌘⇧S、Return、方向鍵等按鍵，連按會合併成「×3」
+- 顯示 ⌘⇧S、Return、方向鍵等按鍵，每按一次顯示一格，由左到右就是按下的順序
 - 可以自己加入 App（預設有 KiCad 和 FreeCAD），顯示單一字母快捷鍵，例如 R、M、W
 - 沒在畫圖時，滑鼠點擊完全穿透，不搶焦點
 - 浮動工具列可以吸附在螢幕邊緣隱藏，或只留常用按鈕
@@ -17,11 +17,11 @@ macOS 14 以上，Apple 晶片或 Intel。Intel 版只在 Rosetta 下跑過自�
 
 ## 下載與安裝
 
-[下載 LivePen 1.0.1（預先發行版）](https://github.com/Oliver0804/LivePen/releases/tag/v1.0.1)
+[下載 LivePen 1.0.2（預先發行版）](https://github.com/Oliver0804/LivePen/releases/tag/v1.0.2)
 
 > ⚠️ **安裝檔沒有經過 Apple 公證**，Apple 沒有檢查過它，所以第一次打開會被系統擋下。請只從本專案的 GitHub Releases 下載，並核對 SHA-256。不放心的話，可以[自己編譯](#自己編譯)。
 
-1. 打開 `LivePen-1.0.1-unnotarized.dmg`，把 LivePen 拖到「應用程式」。
+1. 打開 `LivePen-1.0.2-unnotarized.dmg`，把 LivePen 拖到「應用程式」。
 2. 從「應用程式」打開 LivePen。系統會說無法驗證，先按「完成」，**不要**按「丟到垃圾桶」。
 3. 打開「系統設定 › 隱私權與安全性」，往下捲到「安全性」，在 LivePen 的訊息旁按「**仍要打開**」，再確認一次並輸入密碼。這個按鈕只會在剛才被擋下後的一段時間內出現。
 4. 之後就能正常打開。

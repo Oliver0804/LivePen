@@ -1,39 +1,25 @@
 import Foundation
 
-/// 畫面上目前的按鍵。只存在記憶體,清空後不留任何內容。
+/// 畫面上目前的按鍵,一次按下就是一格,完全依先後順序。只存在記憶體,清空後不留任何內容。
 public struct KeyHistory {
-    public struct Entry: Equatable {
-        public let label: String
-        public var count: Int
-        public var text: String { count > 1 ? "\(label) ×\(count)" : label }
-    }
-    public enum Change: Equatable { case merged, appended(dropped: Int), restarted }
-
-    public static let maxEntries = 6
-    public private(set) var entries: [Entry] = []
+    public private(set) var entries: [String] = []
     private var lastTime: TimeInterval = -.infinity
 
     public init() {}
 
-    /// 距上次超過 dwell(已開始淡出)就重新開始一列。
-    public mutating func push(_ label: String, at time: TimeInterval, dwell: TimeInterval) -> Change {
-        let expired = time - lastTime > dwell
+    /// 加在最後面。距上次超過 dwell(整列已開始淡出)就重新開始一列,並回傳 true。
+    public mutating func push(_ label: String, at time: TimeInterval, dwell: TimeInterval) -> Bool {
+        let restarted = entries.isEmpty || time - lastTime > dwell
+        if restarted { entries.removeAll() }
+        entries.append(label)
         lastTime = time
-        if expired || entries.isEmpty {
-            entries = [Entry(label: label, count: 1)]
-            return .restarted
-        }
-        if entries[entries.count - 1].label == label {
-            entries[entries.count - 1].count += 1
-            return .merged
-        }
-        entries.append(Entry(label: label, count: 1))
-        let dropped = max(0, entries.count - Self.maxEntries)
-        entries.removeFirst(dropped)
-        return .appended(dropped: dropped)
+        return restarted
     }
 
-    /// 按住不放的自動重複:只延長顯示,不增加次數。
+    /// 畫面放不下時,從最舊的開始移除
+    public mutating func dropOldest(_ n: Int) { entries.removeFirst(min(n, entries.count)) }
+
+    /// 按住不放的自動重複:只延長顯示,不增加格數。
     public mutating func extend(at time: TimeInterval) { lastTime = time }
 
     public mutating func clear() {

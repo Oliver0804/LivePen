@@ -69,11 +69,9 @@ func keyRow(_ keys: [String], width: CGFloat, font: CGFloat, position: HUDPositi
     let row = KeyRowLayer()
     row.bounds = CGRect(x: 0, y: 0, width: width, height: font * 1.9)
     row.anchorPoint = .zero
-    var h = KeyHistory()
-    for k in keys { row.update({ let c = h.push(k, at: 0, dwell: 2); change = c; return h.entries }(), change: change, fontSize: font, scale: 2, position: position) }
+    for k in keys { _ = row.append(k, restart: false, fontSize: font, scale: 2, position: position) }
     return row
 }
-var change: KeyHistory.Change = .restarted
 
 func render(_ dir: String) {
     let size = CGSize(width: 960, height: 540), full = CGRect(origin: .zero, size: size)

@@ -49,37 +49,40 @@ final class KeyLabelTests: XCTestCase {
 }
 
 final class KeyHistoryTests: XCTestCase {
-    func testMergeCounts() {
+    func testEveryPressIsSeparateAndInOrder() {
         var h = KeyHistory()
-        XCTAssertEqual(h.push("←", at: 0, dwell: 2), .restarted)
-        XCTAssertEqual(h.push("←", at: 0.2, dwell: 2), .merged)
-        XCTAssertEqual(h.push("←", at: 0.4, dwell: 2), .merged)
-        XCTAssertEqual(h.entries.map(\.text), ["← ×3"])
-        XCTAssertEqual(h.push("→", at: 0.6, dwell: 2), .appended(dropped: 0))
-        XCTAssertEqual(h.push("←", at: 0.8, dwell: 2), .appended(dropped: 0))
-        XCTAssertEqual(h.entries.map(\.text), ["← ×3", "→", "←"], "中間隔了別的鍵就不合併")
+        XCTAssertTrue(h.push("G", at: 0, dwell: 2))
+        XCTAssertFalse(h.push("G", at: 0.1, dwell: 2))
+        XCTAssertFalse(h.push("R", at: 0.2, dwell: 2))
+        XCTAssertFalse(h.push("G", at: 0.3, dwell: 2))
+        XCTAssertEqual(h.entries, ["G", "G", "R", "G"])
     }
-    func testRestartAfterDwell() {
+    func testWholeRowRestartsAfterDwell() {
         var h = KeyHistory()
         _ = h.push("A", at: 0, dwell: 2)
-        XCTAssertEqual(h.push("A", at: 2.5, dwell: 2), .restarted)
-        XCTAssertEqual(h.entries.map(\.text), ["A"])
+        _ = h.push("B", at: 1.9, dwell: 2)
+        _ = h.push("C", at: 3.8, dwell: 2)
+        XCTAssertEqual(h.entries, ["A", "B", "C"], "還在按時,前面的不可先消失")
+        XCTAssertTrue(h.push("D", at: 6, dwell: 2))
+        XCTAssertEqual(h.entries, ["D"])
     }
-    func testAutoRepeatExtendsWithoutCounting() {
+    func testAutoRepeatExtendsWithoutAdding() {
         var h = KeyHistory()
-        _ = h.push("A", at: 0, dwell: 2)
+        _ = h.push("→", at: 0, dwell: 2)
         h.extend(at: 1.9)
-        XCTAssertEqual(h.push("A", at: 3, dwell: 2), .merged)
-        XCTAssertEqual(h.entries.first?.count, 2)
+        XCTAssertEqual(h.entries, ["→"])
+        XCTAssertFalse(h.push("→", at: 3, dwell: 2))
+        XCTAssertEqual(h.entries, ["→", "→"])
     }
-    func testLimitAndClear() {
+    func testDropOldestAndClear() {
         var h = KeyHistory()
-        for i in 0..<KeyHistory.maxEntries { _ = h.push("k\(i)", at: 0, dwell: 2) }
-        XCTAssertEqual(h.push("new", at: 0, dwell: 2), .appended(dropped: 1))
-        XCTAssertEqual(h.entries.count, KeyHistory.maxEntries)
-        h.clear()
+        for k in ["1", "2", "3"] { _ = h.push(k, at: 0, dwell: 2) }
+        h.dropOldest(1)
+        XCTAssertEqual(h.entries, ["2", "3"])
+        h.dropOldest(9)
         XCTAssertTrue(h.entries.isEmpty)
-        XCTAssertEqual(h.push("new", at: 0, dwell: 2), .restarted)
+        h.clear()
+        XCTAssertTrue(h.push("4", at: 0, dwell: 2))
     }
 }
 

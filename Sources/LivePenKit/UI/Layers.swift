@@ -117,13 +117,8 @@ public final class PillLayer: CALayer {
     public override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { fatalError("不使用 nib") }
 
-    public static func attributed(_ text: String, suffix: String = "", size: CGFloat, color: CGColor = .white) -> NSAttributedString {
-        let font = NSFont.systemFont(ofSize: size, weight: .semibold)
-        let s = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: NSColor(cgColor: color) ?? .white])
-        if !suffix.isEmpty {
-            s.append(NSAttributedString(string: suffix, attributes: [.font: font, .foregroundColor: NSColor(cgColor: PenColor.yellow.rgb.cgColor) ?? .yellow]))
-        }
-        return s
+    public static func attributed(_ text: String, size: CGFloat) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold), .foregroundColor: NSColor.white])
     }
 
     /// 設定文字並回傳膠囊大小
@@ -145,24 +140,44 @@ public final class PillLayer: CALayer {
     }
 }
 
-/// 按鍵列:只更新有變動的膠囊。
+/// 按鍵列:一鍵一格,新的接在最右邊。每次只繪製新增的那一格,其餘最多平移。
 public final class KeyRowLayer: CALayer {
     private var pills: [PillLayer] = []
 
-    public func update(_ entries: [KeyHistory.Entry], change: KeyHistory.Change, fontSize: CGFloat, scale: CGFloat, position: HUDPosition) {
-        switch change {
-        case .restarted:
-            pills.forEach { $0.removeFromSuperlayer() }
-            pills = entries.map { _ in addPill() }
-        case .merged: break
-        case .appended(let dropped):
-            pills.prefix(dropped).forEach { $0.removeFromSuperlayer() }
-            pills.removeFirst(min(dropped, pills.count))
-            pills.append(addPill())
+    /// 加入一格,回傳因為放不下而移除的最舊格數。
+    public func append(_ label: String, restart: Bool, fontSize: CGFloat, scale: CGFloat, position: HUDPosition) -> Int {
+        if restart { clear() }
+        let pill = PillLayer()
+        pill.anchorPoint = .zero
+        let size = pill.set(PillLayer.attributed(label, size: fontSize), fontSize: fontSize, scale: scale)
+        if size.width > bounds.width { // 單獨一格就放不下(超小螢幕配超大字):縮小這一格
+            let fitted = fontSize * bounds.width / size.width * 0.97
+            pill.set(PillLayer.attributed(label, size: fitted), fontSize: fitted, scale: scale)
         }
-        guard let last = entries.last, let pill = pills.last else { return }
-        pill.set(PillLayer.attributed(last.label, suffix: last.count > 1 ? " ×\(last.count)" : "", size: fontSize), fontSize: fontSize, scale: scale)
-        layoutRow(gap: fontSize * 0.3, position: position)
+        addSublayer(pill)
+        pills.append(pill)
+
+        let gap = fontSize * 0.3
+        var total = pills.reduce(-gap) { $0 + $1.bounds.width + gap }
+        var dropped = 0
+        while total > bounds.width, dropped < pills.count - 1 {
+            total -= pills[dropped].bounds.width + gap
+            pills[dropped].removeFromSuperlayer()
+            dropped += 1
+        }
+        pills.removeFirst(dropped)
+
+        var x: CGFloat
+        switch position {
+        case .bottomLeft, .topLeft: x = 0
+        case .bottomCenter, .topCenter: x = ((bounds.width - total) / 2).rounded(.down)
+        case .bottomRight, .topRight: x = (bounds.width - total).rounded(.down)
+        }
+        for p in pills {
+            if p.position.x != x { p.position = CGPoint(x: x, y: 0) }
+            x += p.bounds.width + gap
+        }
+        return dropped
     }
 
     public func clear() {
@@ -170,27 +185,6 @@ public final class KeyRowLayer: CALayer {
         pills.removeAll()
     }
 
-    private func addPill() -> PillLayer {
-        let p = PillLayer()
-        p.anchorPoint = .zero
-        addSublayer(p)
-        return p
-    }
-
-    private func layoutRow(gap: CGFloat, position: HUDPosition) {
-        let total = pills.reduce(0) { $0 + $1.bounds.width } + gap * CGFloat(max(0, pills.count - 1))
-        var x: CGFloat
-        switch position {
-        case .bottomLeft, .topLeft: x = 0
-        case .bottomCenter, .topCenter: x = (bounds.width - total) / 2
-        case .bottomRight, .topRight: x = bounds.width - total
-        }
-        // 太寬時寧可裁掉舊的,也要留住最新的
-        if total > bounds.width { x = bounds.width - total }
-        for p in pills {
-            p.position = CGPoint(x: x.rounded(), y: 0)
-            x += p.bounds.width + gap
-        }
-    }
-    var pillCount: Int { pills.count }
+    /// 由左到右每一格的位置
+    var pillFrames: [CGRect] { pills.map(\.frame) }
 }

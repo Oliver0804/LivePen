@@ -61,7 +61,7 @@ final class KeyHUDTests: XCTestCase {
         var secure = false
         let hud = KeyHUD(settings: { Settings() }, secureInput: { secure })
         hud.show("⌘C")
-        XCTAssertEqual(hud.entries.map(\.text), ["⌘C"])
+        XCTAssertEqual(hud.entries, ["⌘C"])
         XCTAssertTrue(hud.isVisible)
         secure = true // 之後不再有任何按鍵事件
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
@@ -72,7 +72,7 @@ final class KeyHUDTests: XCTestCase {
     func testClearStopsWatching() {
         let hud = KeyHUD(settings: { Settings() }, secureInput: { false })
         hud.show("Return"); hud.show("Return")
-        XCTAssertEqual(hud.entries.map(\.text), ["Return ×2"])
+        XCTAssertEqual(hud.entries, ["Return", "Return"])
         XCTAssertTrue(hud.isWatching)
         hud.clear()
         XCTAssertFalse(hud.isWatching)
@@ -198,5 +198,60 @@ final class AppListTests: XCTestCase {
         list.select(row: 1)
         list.removeSelected()
         XCTAssertEqual(list.rows, ["org.kicad"])
+    }
+}
+
+final class KeyRowTests: XCTestCase {
+    private func row(_ width: CGFloat) -> KeyRowLayer {
+        let r = KeyRowLayer()
+        r.bounds = CGRect(x: 0, y: 0, width: width, height: 140)
+        return r
+    }
+    /// 直式 1080 螢幕與很窄的螢幕、最大字、每個位置:都在範圍內、由左到右、最新的一定在
+    func testNeverOverflowsAndKeepsNewest() {
+        for width in [CGFloat(1016), 400] {
+            for position in HUDPosition.allCases {
+                let r = row(width)
+                var h = KeyHistory()
+                for i in 0..<60 {
+                    let label = i % 7 == 0 ? "⌃⌥⌘⇧Page Down" : "K\(i)"
+                    let restart = h.push(label, at: 0, dwell: 2)
+                    h.dropOldest(r.append(label, restart: restart, fontSize: 72, scale: 1, position: position))
+                    let f = r.pillFrames
+                    XCTAssertEqual(f.count, h.entries.count)
+                    XCTAssertEqual(h.entries.last, label)
+                    XCTAssertGreaterThanOrEqual(f.first!.minX, 0)
+                    XCTAssertLessThanOrEqual(f.last!.maxX, width)
+                    for (a, b) in zip(f, f.dropFirst()) { XCTAssertLessThan(a.maxX, b.minX, "不可重疊或對調") }
+                }
+            }
+        }
+    }
+    func testShownKeysDoNotMoveWhileThereIsRoom() {
+        let r = row(1856)
+        _ = r.append("→", restart: true, fontSize: 32, scale: 1, position: .bottomLeft)
+        let first = r.pillFrames[0]
+        for _ in 0..<5 { XCTAssertEqual(r.append("→", restart: false, fontSize: 32, scale: 1, position: .bottomLeft), 0) }
+        XCTAssertEqual(r.pillFrames.count, 6, "連按六次就是六格")
+        XCTAssertEqual(r.pillFrames[0], first)
+    }
+    func testOnlyOldestIsDropped() {
+        let r = row(300)
+        var h = KeyHistory(), all: [String] = []
+        for i in 0..<20 {
+            all.append("\(i)")
+            h.dropOldest(r.append("\(i)", restart: h.push("\(i)", at: 0, dwell: 2), fontSize: 32, scale: 1, position: .bottomRight))
+            XCTAssertEqual(h.entries, Array(all.suffix(h.entries.count)))
+        }
+        XCTAssertLessThan(h.entries.count, 20)
+    }
+    func testWholeRowFadesTogether() {
+        OverlayPanel.suppressDisplay = true
+        let hud = KeyHUD(settings: { Settings() }, secureInput: { false })
+        for k in ["G", "G", "R"] { hud.show(k) }
+        XCTAssertEqual(hud.fadingLayers, 1, "只有整列一個淡出動畫,個別按鍵沒有")
+        hud.extend() // 按住不放
+        XCTAssertEqual(hud.entries, ["G", "G", "R"])
+        hud.clear()
     }
 }

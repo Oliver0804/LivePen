@@ -48,10 +48,8 @@ final class PreviewView: NSView {
             let size = min(s.keyFontSize, 44) // 預覽區有限,太大時縮到放得下
             let row = KeyRowLayer()
             row.bounds = CGRect(x: 0, y: 0, width: r.width - 32, height: size * 1.9)
-            var history = KeyHistory()
             for key in s.keyScope == .all ? ["⌘C", "h", "i", "→", "→"] : ["⌘C", "⌘⇧S", "→", "→"] {
-                let change = history.push(key, at: 0, dwell: 1)
-                row.update(history.entries, change: change, fontSize: size, scale: scale, position: s.keyPosition)
+                _ = row.append(key, restart: false, fontSize: size, scale: scale, position: s.keyPosition)
             }
             c.translateBy(x: 16, y: (r.height - size * 1.75) / 2)
             row.render(in: c)

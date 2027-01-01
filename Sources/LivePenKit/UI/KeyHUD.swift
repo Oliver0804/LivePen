@@ -31,17 +31,19 @@ final class KeyHUD {
         self.secureInput = secureInput
     }
 
-    var entries: [KeyHistory.Entry] { history.entries }
+    var entries: [String] { history.entries }
+    /// 測試用:正在淡出的圖層數
+    var fadingLayers: Int { ([row] + (row.sublayers ?? [])).filter { $0.animation(forKey: "fade") != nil }.count }
     var isVisible: Bool { panel?.shown ?? false }
     var isWatching: Bool { watchdog != nil }
 
     func show(_ text: String) {
         let s = settings()
-        let change = history.push(text, at: CACurrentMediaTime(), dwell: s.keyDwell)
-        if change == .restarted { place(s) }
+        let restarted = history.push(text, at: CACurrentMediaTime(), dwell: s.keyDwell)
+        if restarted { place(s) }
         guard let panel else { return }
         withoutActions {
-            row.update(history.entries, change: change, fontSize: s.keyFontSize, scale: panel.backingScaleFactor, position: s.keyPosition)
+            history.dropOldest(row.append(text, restart: restarted, fontSize: s.keyFontSize, scale: panel.backingScaleFactor, position: s.keyPosition))
         }
         panel.present()
         restartFade(s)
