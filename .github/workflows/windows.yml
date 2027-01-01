@@ -1,0 +1,104 @@
+# 在真正的 Windows 上建置並測試 windows/。只有唯讀權限、不使用任何 secret，也不會發布 Release。
+# 建置只做一次，之後每個系統測的都是同一份 zip；發布時直接取用這份。
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ['windows-ci/**']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 建置（使用 runner 內建的 MinGW-w64）
+        shell: pwsh
+        run: |
+          $env:PATH = "C:\mingw64\bin;$env:PATH"
+          $env:SOURCE_DATE_EPOCH = git log -1 --format=%ct # 同一份原始碼每次建置結果相同
+          gcc --version | Select-Object -First 1
+          cmake -S windows -B windows/build/win -G Ninja -DCMAKE_CXX_COMPILER=C:/mingw64/bin/g++.exe -DCMAKE_RC_COMPILER=C:/mingw64/bin/windres.exe
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build windows/build/win
+      - name: 打包
+        shell: bash
+        run: |
+          python windows/scripts/package.py windows/build/win/LivePen.exe
+          mkdir tools && cp windows/build/win/{core_tests,livepen-lab,livepen-e2e}.exe tools/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LivePen-zip
+          path: windows/dist/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-tools
+          path: tools/
+          if-no-files-found: error
+          retention-days: 3
+  test:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm] # 最後一個以模擬方式執行 x64 程式
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: in
+      - name: 核對並解壓縮要發布的 zip
+        run: |
+          [Environment]::OSVersion.VersionString
+          $zip = Get-Item in/LivePen-zip/*.zip
+          $want = (Get-Content "$($zip.FullName).sha256").Split(' ')[0]
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($want -ne $got) { throw "SHA-256 不符" }
+          "$got  $($zip.Name)"
+          Expand-Archive $zip app
+          Copy-Item app/*/LivePen.exe, in/test-tools/*.exe .
+          mkdir shots | Out-Null
+      - name: 關閉首次設定畫面（這個映像停在隱私設定，會蓋住桌面）
+        if: matrix.os == 'windows-11-arm'
+        run: |
+          reg add 'HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE' /v DisablePrivacyExperience /t REG_DWORD /d 1 /f
+          reg add 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\OOBE' /v PrivacyConsentStatus /t REG_DWORD /d 1 /f
+          Get-Process | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId | Select-Object -ExpandProperty ProcessName -Unique | Join-String -Separator ' '
+          Get-Process WWAHost, UserOOBEBroker, CloudExperienceHost*, WebExperienceHost* -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 5
+          ./livepen-e2e.exe --settle
+      - name: 單元測試
+        run: ./core_tests.exe
+      - name: 視窗與合成測試
+        if: always()
+        run: ./livepen-lab.exe selftest
+      - name: 端對端測試（模擬鍵盤滑鼠）
+        if: always()
+        run: ./livepen-e2e.exe --inject LivePen.exe shots
+      - name: 量測 CPU 與記憶體
+        if: always()
+        run: ./livepen-lab.exe measure
+      - name: 輸出畫面截圖
+        if: always()
+        run: ./livepen-lab.exe render shots
+      - name: Microsoft Defender 掃描（僅供參考，掃描器可能在這個環境停用）
+        if: always()
+        continue-on-error: true
+        run: |
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, AntivirusSignatureVersion | Format-List
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File (Resolve-Path LivePen.exe).Path -DisableRemediation
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: shots
+          retention-days: 7

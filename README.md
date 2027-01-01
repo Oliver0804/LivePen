@@ -1,8 +1,30 @@
 # LivePen 直播畫筆
 
-直播或錄教學時，在螢幕上畫**會自己消失的彩色箭頭和線**，並讓觀眾看到你按了哪些快捷鍵。macOS 選單列小程式，適合搭配 OBS。
+直播或錄教學時，在螢幕上畫**會自己消失的彩色箭頭和線**，並讓觀眾看到你按了哪些快捷鍵。適合搭配 OBS。有 macOS 版，以及 Windows 預覽版。
 
 ![畫圖與按鍵效果（自製背景示意圖）](docs/images/效果-畫圖與按鍵.png)
+
+## 下載
+
+| 系統 | 下載 | 狀態 |
+|---|---|---|
+| **macOS** 14 以上 | [LivePen-1.0.2-unnotarized.dmg](https://github.com/Oliver0804/LivePen/releases/download/v1.0.2/LivePen-1.0.2-unnotarized.dmg)（[版本頁面與 SHA-256](https://github.com/Oliver0804/LivePen/releases/tag/v1.0.2)） | 預先發行版，未經 Apple 公證，[安裝步驟](#下載與安裝) |
+| **Windows** 10 22H2 以上、11（x64） | [LivePen-Windows-1.0.2-x64-preview.zip](https://github.com/Oliver0804/LivePen/releases/download/windows-v1.0.2-preview/LivePen-Windows-1.0.2-x64-preview.zip)（[版本頁面與 SHA-256](https://github.com/Oliver0804/LivePen/releases/tag/windows-v1.0.2-preview)） | **預覽版，未經實機測試**，[使用說明](windows/docs/使用說明.md) |
+
+**下載 Windows 版之前請先看：**
+
+> ⚠️ **這是預覽版，還沒有在實體 Windows 電腦上由人測試過。** 它可能無法正常使用，不建議直接用在正式直播。
+>
+> - **密碼可能被觀眾看到。** Windows 沒有系統級的密碼輸入保護，LivePen 只能自己判斷，可能漏掉。直播時輸入密碼前，請先按 **Ctrl+Alt+F9** 全部隱藏，或按 **Ctrl+Alt+F7** 關閉鍵盤顯示。
+> - **沒有程式碼簽署。** 可能出現 SmartScreen 或防毒警告。被防毒軟體擋下時，**不要執行，也不要關閉防毒**，請回報給我們。
+> - **收不到系統管理員身分軟體的按鍵。**
+> - **OBS 請用「顯示器擷取」。** 依 OBS 文件判斷，只有這種方式錄得到 LivePen，但還沒有實際測過。
+>
+> 願意幫忙測試的話，請照[實機確認清單](windows/docs/實機確認清單.md)做一遍（約 10 分鐘），再到 [Issues](https://github.com/Oliver0804/LivePen/issues) 回報。
+
+以下說明以 macOS 版為主，Windows 版請看 [windows/](windows/README.md)。
+
+## 功能
 
 - 箭頭、直線、自由筆跡，7 種顏色，放開後慢慢淡出
 - 顯示 ⌘⇧S、Return、方向鍵等按鍵，每按一次顯示一格，由左到右就是按下的順序
@@ -11,11 +33,13 @@
 - 浮動工具列可以吸附在螢幕邊緣隱藏，或只留常用按鈕
 - 閒置時幾乎不用 CPU
 
-## 系統需求
+## 系統需求（macOS）
 
 macOS 14 以上，Apple 晶片或 Intel。Intel 版只在 Rosetta 下跑過自動測試，**還沒有在 Intel Mac 實機測試**。
 
 ## 下載與安裝
+
+這一節是 macOS 版。
 
 [下載 LivePen 1.0.2（預先發行版）](https://github.com/Oliver0804/LivePen/releases/tag/v1.0.2)
 
@@ -82,7 +106,7 @@ macOS 14 以上，Apple 晶片或 Intel。Intel 版只在 Rosetta 下跑過自�
 
 ## English
 
-LivePen is a lightweight macOS menu bar app for live streaming and screen recording. Draw arrows, lines and freehand strokes that fade away on their own, and show your keyboard shortcuts on screen. Clicks pass through whenever you are not drawing.
+LivePen is a lightweight menu bar app for macOS, with a Windows preview, for live streaming and screen recording. Draw arrows, lines and freehand strokes that fade away on their own, and show your keyboard shortcuts on screen. Clicks pass through whenever you are not drawing.
 
 - Requires macOS 14 or later, Apple silicon or Intel (Intel is not yet tested on real hardware). The interface is in Traditional Chinese only.
 - **The download is not notarized by Apple.** macOS blocks it the first time. Open it once, then go to System Settings › Privacy & Security and click **Open Anyway**. If you prefer, build it from source with `scripts/build-app.sh`.
@@ -90,6 +114,14 @@ LivePen is a lightweight macOS menu bar app for live streaming and screen record
 - Hold ⌃⌥A and drag to draw, or press ⌃⌥S to toggle drawing mode and Esc to leave it.
 - Drawing needs no permission. Showing keystrokes needs Input Monitoring. By default only shortcuts and function keys are shown; every key is shown while a listed app (KiCad and FreeCAD by default) is frontmost. Keystrokes are never stored, and the sandboxed app has no network access.
 - In OBS, use "macOS Screen Capture" with the **Display Capture** method. Window and application capture will not include LivePen.
+
+### Windows preview
+
+- **Not yet tested by a person on a physical Windows PC.** It has only passed automated tests on GitHub Actions virtual machines. It may not work properly, so don't rely on it for a real stream.
+- **Passwords may be shown.** Windows has no system-wide secure input signal, so password field detection can miss some fields. Press **Ctrl+Alt+F9** (hide everything) or **Ctrl+Alt+F7** (turn off key display) before typing a password on stream.
+- **Not code signed.** SmartScreen or antivirus software may warn you. If your antivirus blocks it, don't run it and don't turn the antivirus off. Please [report it](https://github.com/Oliver0804/LivePen/issues).
+- Keys pressed in apps running as administrator are not received. According to the OBS documentation only **Display Capture** will include LivePen; this has not been tested.
+- [Download the zip](https://github.com/Oliver0804/LivePen/releases/download/windows-v1.0.2-preview/LivePen-Windows-1.0.2-x64-preview.zip) (Windows 10 22H2 or later, or Windows 11, x64). Hold Ctrl+Alt+F1 and drag to draw.
 
 ## 自己編譯
 
