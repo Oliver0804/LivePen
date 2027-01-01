@@ -23,7 +23,9 @@ public struct Settings: Codable, Equatable {
     public var keysEnabled = true
     public var keyScope: KeyScope = .shortcuts
     /// 這些 App 在最前面時顯示全部按鍵(單一字母就是指令的軟體)
-    public var allKeysApps = [AppRule.kicad]
+    public var allKeysApps = AppRule.defaults
+    /// 已套用過的預設清單版次;1.0.0 沒有這個欄位,視為 0
+    public private(set) var appDefaultsVersion = AppRule.defaultsVersion
     public var keyPosition: HUDPosition = .bottomLeft
     public var keyFontSize: Double = 32
     public var keyDwell: Double = 2
@@ -65,7 +67,7 @@ public struct Settings: Codable, Equatable {
         fadeSeconds = num(.fadeSeconds, d.fadeSeconds, Self.fadeRange)
         keysEnabled = get(.keysEnabled, d.keysEnabled)
         keyScope = get(.keyScope, d.keyScope)
-        allKeysApps = get(.allKeysApps, d.allKeysApps)
+        allKeysApps = AppRule.upgrade(get(.allKeysApps, d.allKeysApps), from: get(.appDefaultsVersion, 0))
         keyPosition = get(.keyPosition, d.keyPosition)
         keyFontSize = num(.keyFontSize, d.keyFontSize, Self.fontRange)
         keyDwell = num(.keyDwell, d.keyDwell, Self.dwellRange)
@@ -91,6 +93,7 @@ public struct Settings: Codable, Equatable {
         try c.encode(keysEnabled, forKey: .keysEnabled)
         try c.encode(keyScope, forKey: .keyScope)
         try c.encode(allKeysApps, forKey: .allKeysApps)
+        try c.encode(appDefaultsVersion, forKey: .appDefaultsVersion)
         try c.encode(keyPosition, forKey: .keyPosition)
         try c.encode(keyFontSize, forKey: .keyFontSize)
         try c.encode(keyDwell, forKey: .keyDwell)
@@ -105,7 +108,7 @@ public struct Settings: Codable, Equatable {
         try c.encode(Dictionary(uniqueKeysWithValues: hotkeys.map { ($0.key.rawValue, $0.value) }), forKey: .hotkeys)
     }
     enum CodingKeys: String, CodingKey {
-        case tool, color, lineWidth, holdSeconds, fadeSeconds, keysEnabled, keyScope, allKeysApps, keyPosition
+        case tool, color, lineWidth, holdSeconds, fadeSeconds, keysEnabled, keyScope, allKeysApps, appDefaultsVersion, keyPosition
         case keyFontSize, keyDwell, keyScreen, hotkeys, welcomed, barEnabled, barMode, barPinned, barEdge, barX, barY
     }
 }

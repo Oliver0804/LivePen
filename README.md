@@ -6,7 +6,7 @@
 
 - 箭頭、直線、自由筆跡，7 種顏色，放開後慢慢淡出
 - 顯示 ⌘⇧S、Return、方向鍵等按鍵，連按會合併成「×3」
-- 可以指定 App（預設有 KiCad）顯示單一字母快捷鍵，例如 R、M、W
+- 可以自己加入 App（預設有 KiCad 和 FreeCAD），顯示單一字母快捷鍵，例如 R、M、W
 - 沒在畫圖時，滑鼠點擊完全穿透，不搶焦點
 - 浮動工具列可以吸附在螢幕邊緣隱藏，或只留常用按鈕
 - 閒置時幾乎不用 CPU
@@ -17,11 +17,11 @@ macOS 14 以上，Apple 晶片或 Intel。Intel 版只在 Rosetta 下跑過自�
 
 ## 下載與安裝
 
-[下載 LivePen 1.0.0（預先發行版）](https://github.com/Oliver0804/LivePen/releases/tag/v1.0.0)
+[下載 LivePen 1.0.1（預先發行版）](https://github.com/Oliver0804/LivePen/releases/tag/v1.0.1)
 
 > ⚠️ **安裝檔沒有經過 Apple 公證**，Apple 沒有檢查過它，所以第一次打開會被系統擋下。請只從本專案的 GitHub Releases 下載，並核對 SHA-256。不放心的話，可以[自己編譯](#自己編譯)。
 
-1. 打開 `LivePen-1.0.0-unnotarized.dmg`，把 LivePen 拖到「應用程式」。
+1. 打開 `LivePen-1.0.1-unnotarized.dmg`，把 LivePen 拖到「應用程式」。
 2. 從「應用程式」打開 LivePen。系統會說無法驗證，先按「完成」，**不要**按「丟到垃圾桶」。
 3. 打開「系統設定 › 隱私權與安全性」，往下捲到「安全性」，在 LivePen 的訊息旁按「**仍要打開**」，再確認一次並輸入密碼。這個按鈕只會在剛才被擋下後的一段時間內出現。
 4. 之後就能正常打開。
@@ -52,8 +52,8 @@ macOS 14 以上，Apple 晶片或 Intel。Intel 版只在 Rosetta 下跑過自�
 ## 隱私
 
 - 按鍵只短暫留在記憶體和畫面上，不儲存、不寫入紀錄檔。
-- App 在 macOS 沙盒中執行，沒有網路權限，無法連網。沒有帳號、廣告或使用統計。
-- 預設只顯示快捷鍵和功能鍵，一般打字不顯示。KiCad 這類用單一字母當指令的軟體可以加進清單，只有它在最前面時才顯示全部按鍵；**清單預設已有 KiCad，在 KiCad 裡打的文字也會顯示**，不需要可以移除。
+- App 在 macOS 沙盒中執行，沒有網路權限，無法連網；只能讀取你在「加入 App」視窗裡自己選的項目。沒有帳號、廣告或使用統計。
+- 預設只顯示快捷鍵和功能鍵，一般打字不顯示。用單一字母當指令的軟體可以加進清單，只有它在最前面時才顯示每個按鍵；**清單預設有 KiCad 和 FreeCAD，在裡面打的文字也會顯示**，不需要可以移除。
 - 系統偵測到密碼輸入時停止顯示按鍵。但**有些密碼輸入不會通知系統**（例如終端機的 `sudo`、部分網頁或 App），使用「顯示全部按鍵」，或在清單中的 App 裡輸入時，可能被觀眾看到。
 
 ## OBS 設定
@@ -88,7 +88,7 @@ LivePen is a lightweight macOS menu bar app for live streaming and screen record
 - **The download is not notarized by Apple.** macOS blocks it the first time. Open it once, then go to System Settings › Privacy & Security and click **Open Anyway**. If you prefer, build it from source with `scripts/build-app.sh`.
 - This is a pre-release. Hands-on use, recording with OBS, Intel Macs and macOS versions other than 27 have not been tested.
 - Hold ⌃⌥A and drag to draw, or press ⌃⌥S to toggle drawing mode and Esc to leave it.
-- Drawing needs no permission. Showing keystrokes needs Input Monitoring. By default only shortcuts and function keys are shown; every key is shown while a listed app (KiCad by default) is frontmost. Keystrokes are never stored, and the sandboxed app has no network access.
+- Drawing needs no permission. Showing keystrokes needs Input Monitoring. By default only shortcuts and function keys are shown; every key is shown while a listed app (KiCad and FreeCAD by default) is frontmost. Keystrokes are never stored, and the sandboxed app has no network access.
 - In OBS, use "macOS Screen Capture" with the **Display Capture** method. Window and application capture will not include LivePen.
 
 ## 自己編譯

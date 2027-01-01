@@ -267,10 +267,42 @@ final class AppRuleTests: XCTestCase {
         for id in ["org.kicadx.app", "com.apple.MobileSMS", nil] { XCTAssertNil(AppRule.match(id, in: list)) }
         XCTAssertNil(AppRule.match("com.a", in: [""]), "空項目不可變成全部符合")
     }
-    func testToggle() {
-        XCTAssertEqual(AppRule.toggled("org.kicad.pcbnew", in: []), ["org.kicad"])
-        XCTAssertEqual(AppRule.toggled("org.kicad.pcbnew", in: ["org.kicad", "com.b"]), ["com.b"])
-        XCTAssertEqual(AppRule.toggled("com.a", in: ["com.b"]), ["com.b", "com.a"])
+    func testDefaultsIncludeKiCadAndFreeCAD() {
+        XCTAssertEqual(Settings().allKeysApps, ["org.kicad", "org.freecad"])
+        XCTAssertNotNil(AppRule.match("org.freecad.FreeCAD", in: Settings().allKeysApps))
+    }
+    func testIdentify() {
+        XCTAssertEqual(AppRule.identify(bundleID: "com.a", path: "/Applications/B.app"), "com.a")
+        XCTAssertEqual(AppRule.identify(bundleID: nil, path: "/Applications/Tool.app/Contents/MacOS/Tool"), "app:Tool.app")
+        for id in [nil, ""] { // 自行編譯的 FreeCAD 識別碼是空的
+            XCTAssertEqual(AppRule.identify(bundleID: id, path: "/Applications/FreeCAD_0.20.app/Contents/Resources/bin/freecad"), "org.freecad.FreeCAD")
+        }
+        XCTAssertNil(AppRule.identify(bundleID: nil, path: "/usr/bin/vim"))
+    }
+    func testAddIsIdempotentAndGroups() {
+        XCTAssertEqual(AppRule.adding("org.kicad.pcbnew", to: []), ["org.kicad"])
+        XCTAssertEqual(AppRule.adding("org.freecad.FreeCAD", to: ["org.freecad"]), ["org.freecad"], "重複加入不會多一項")
+        XCTAssertEqual(AppRule.adding("com.a", to: AppRule.adding("com.a", to: ["com.b"])), ["com.b", "com.a"])
+        XCTAssertEqual(AppRule.adding("", to: ["com.b"]), ["com.b"])
+        XCTAssertEqual(AppRule.removing("org.kicad.pcbnew", from: ["org.kicad", "com.b"]), ["com.b"])
+        XCTAssertEqual(AppRule.removing("com.a", from: ["com.a", "com.a.b"]), ["com.a.b"])
+    }
+    func testUpgradeAddsFreeCADOnceAndKeepsUserList() {
+        let name = "livepen.test.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        // 1.0.0 存的格式:沒有 appDefaultsVersion;這位使用者移除過 KiCad、自己加了別的
+        d.set(Data(#"{"allKeysApps":["com.user.cad"],"color":"green"}"#.utf8), forKey: "settings.v1")
+        let store = SettingsStore(defaults: d)
+        XCTAssertEqual(store.value.allKeysApps, ["com.user.cad", "org.freecad"], "只補 FreeCAD,不把移除過的 KiCad 加回來")
+        XCTAssertEqual(store.value.color, .green)
+        XCTAssertEqual(SettingsStore(defaults: d).value.allKeysApps, ["com.user.cad", "org.freecad"], "重開不重複")
+        store.value.allKeysApps = AppRule.removing("org.freecad.FreeCAD", from: store.value.allKeysApps)
+        XCTAssertEqual(SettingsStore(defaults: d).value.allKeysApps, ["com.user.cad"], "使用者移除後不再加回")
+    }
+    func testUpgradeDoesNotDuplicateExistingFreeCAD() throws {
+        let s = try JSONDecoder().decode(Settings.self, from: Data(#"{"allKeysApps":["org.kicad","org.freecad.FreeCAD"]}"#.utf8))
+        XCTAssertEqual(s.allKeysApps.filter { $0.hasPrefix("org.freecad") }.count, 1)
     }
     func testKeycapStyleAndSecureInput() {
         func gate(_ code: UInt16, _ mods: Mods, secure: Bool = false) -> KeyGate.Decision {
@@ -285,6 +317,6 @@ final class AppRuleTests: XCTestCase {
         var s = Settings()
         s.allKeysApps = []
         XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(s)).allKeysApps, [])
-        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data("{}".utf8)).allKeysApps, ["org.kicad"], "舊設定升級後也有 KiCad")
+        XCTAssertEqual(try JSONDecoder().decode(Settings.self, from: Data("{}".utf8)).allKeysApps, AppRule.defaults, "更早的設定升級後有完整預設")
     }
 }

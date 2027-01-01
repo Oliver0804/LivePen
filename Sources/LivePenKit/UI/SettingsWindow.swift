@@ -13,6 +13,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
     private let onClose: () -> Void
     private var handlers: [Handler] = []
     private let tabs = NSTabViewController()
+    private lazy var appList = AppListView(app: app)
     private var previews: [PreviewView] = []
     private var recorders: [HotkeyAction: HotkeyRecorder] = [:]
     private let hotkeyNote = NSTextField(wrappingLabelWithString: "")
@@ -58,6 +59,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
     public func select(_ i: Int) { tabs.selectedTabViewItemIndex = i }
     /// 說明文件用:目前分頁的內容
     public var pageView: NSView { tabs.tabViewItems[tabs.selectedTabViewItemIndex].viewController!.view }
+    func appListChanged() { appList.reload() }
     public static var tabCount: Int { 5 }
 
     public func windowWillClose(_ notification: Notification) {
@@ -153,7 +155,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
             ("顯示範圍", popup(KeyScope.allCases.map(\.title), selected: KeyScope.allCases.firstIndex(of: s.keyScope)!) { [unowned self] in
                 app.store.value.keyScope = KeyScope.allCases[$0]; changed()
             }),
-            ("全部按鍵的 App", appList()),
+            ("顯示每個按鍵的 App", appList),
             ("位置", popup(HUDPosition.allCases.map(\.title), selected: HUDPosition.allCases.firstIndex(of: s.keyPosition)!) { [unowned self] in
                 app.store.value.keyPosition = HUDPosition.allCases[$0]; changed()
             }),
@@ -162,35 +164,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
             }),
             ("文字大小", slider(\.keyFontSize, Settings.fontRange, step: 2, unit: " 點", changed: changed)),
             ("停留時間", slider(\.keyDwell, Settings.dwellRange, step: 0.1, unit: " 秒")),
-        ], header: .keys { [unowned self] in app.store.value }, notes: [note("KiCad 這類用單一字母當指令的軟體，加進「全部按鍵的 App」後，只有它在最前面時才會顯示字母。在那些 App 裡打的文字也會顯示。"), note("⚠️「顯示全部按鍵」會把你打的私訊和搜尋內容也給觀眾看到。密碼欄會自動停止顯示，但終端機、部分網頁或 App 的密碼輸入不一定會通知系統，直播時建議維持預設。")])
-    }
-
-    /// 下拉選單:打勾的是已加入的 App,點一下移除;下方是執行中的 App,點一下加入
-    private func appList() -> NSView {
-        let p = NSPopUpButton(frame: .zero, pullsDown: true)
-        func rebuild() {
-            let list = app.store.value.allKeysApps
-            let names = list.map { AppController.appName($0) ?? $0 }
-            p.removeAllItems()
-            p.addItem(withTitle: names.isEmpty ? "沒有（點此加入）" : names.joined(separator: "、"))
-            func add(_ title: String, _ id: String, on: Bool) {
-                let item = ActionMenuItem(title) { [weak self] in
-                    self?.app.toggleAllKeys(id)
-                    DispatchQueue.main.async { rebuild() }
-                }
-                item.state = on ? .on : .off
-                p.menu?.addItem(item)
-            }
-            for (id, name) in zip(list, names) { add(name, id, on: true) }
-            let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
-            let others = Set(running.compactMap(\.bundleIdentifier)).union([AppRule.kicad]).map(AppRule.entry)
-                .filter { AppRule.match($0, in: list) == nil }
-            p.menu?.addItem(.separator())
-            for (name, id) in Set(others).map({ (AppController.appName($0) ?? $0, $0) }).sorted(by: { $0.0 < $1.0 }) { add(name, id, on: false) }
-        }
-        rebuild()
-        p.widthAnchor.constraint(lessThanOrEqualToConstant: 320).isActive = true
-        return p
+        ], header: .keys { [unowned self] in app.store.value }, notes: [note("平常只顯示快捷鍵。用清單裡的 App 時，單一字母也會顯示，例如 KiCad 的 M（移動）和 R（旋轉）；切到別的 App 就恢復。\n⚠️ 在這些 App 裡打的文字，觀眾也看得到。"), note("⚠️「顯示全部按鍵」會把你打的私訊和搜尋內容也給觀眾看到。密碼欄會自動停止顯示，但終端機、部分網頁或 App 的密碼輸入不一定會通知系統，直播時建議維持預設。")])
     }
 
     private func hotkeyTab() -> NSView {

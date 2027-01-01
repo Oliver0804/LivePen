@@ -4,5 +4,7 @@
 <dict>
   <!-- 沙盒且不給任何網路權限:由系統強制「整個 App 不連網」 -->
   <key>com.apple.security.app-sandbox</key><true/>
+  <!-- 設定頁「加入 App」的挑選視窗:只能讀使用者自己選的項目 -->
+  <key>com.apple.security.files.user-selected.read-only</key><true/>
 </dict>
 </plist>

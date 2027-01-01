@@ -182,3 +182,21 @@ final class AppControllerTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(app.bar.frame).width, 30)
     }
 }
+
+final class AppListTests: XCTestCase {
+    func testAddAndRemoveFromSettings() {
+        OverlayPanel.suppressDisplay = true
+        let app = AppController(store: SettingsStore(defaults: nil))
+        let list = AppListView(app: app)
+        list.add("com.example.cad")
+        list.add("com.example.cad")
+        XCTAssertEqual(list.rows, ["org.kicad", "org.freecad", "com.example.cad"])
+        list.removeSelected() // 剛加入的會被選取
+        XCTAssertEqual(app.store.value.allKeysApps, ["org.kicad", "org.freecad"])
+        list.removeSelected()
+        XCTAssertEqual(list.rows.count, 2, "沒選取時不會誤刪")
+        list.select(row: 1)
+        list.removeSelected()
+        XCTAssertEqual(list.rows, ["org.kicad"])
+    }
+}

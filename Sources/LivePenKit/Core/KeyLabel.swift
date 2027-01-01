@@ -66,18 +66,40 @@ public enum KeyLabel {
     }
 }
 
-/// 在指定 App 裡顯示全部按鍵。項目可以是完整識別碼,或「org.kicad」這種涵蓋整組 App 的前段。
+/// 在指定 App 裡顯示全部按鍵。項目可以是:
+/// - 完整識別碼,或「org.kicad」這種涵蓋整組 App 的前段
+/// - 「app:名稱.app」,用於沒有識別碼的 App(例如自行編譯的 FreeCAD)
 public enum AppRule {
     public static let kicad = "org.kicad"
+    public static let freecad = "org.freecad"
+    public static let defaults = [kicad, freecad]
+    /// 預設清單的版次。每次新增預設 App 時加一,舊設定只會補上一次。
+    public static let defaultsVersion = 1
 
-    public static func match(_ bundleID: String?, in list: [String]) -> String? {
-        guard let bundleID else { return nil }
-        return list.first { !$0.isEmpty && (bundleID == $0 || bundleID.hasPrefix($0 + ".")) }
+    public static func groupName(_ entry: String) -> String? { [kicad: "KiCad", freecad: "FreeCAD"][entry] }
+
+    /// App 的辨識字串:優先用識別碼,沒有才用檔名。
+    public static func identify(bundleID: String?, path: String?) -> String? {
+        if let bundleID, !bundleID.isEmpty { return bundleID }
+        // 取最外層的 .app;FreeCAD 的啟動器會換成套件內部的執行檔
+        guard let name = path?.split(separator: "/").first(where: { $0.hasSuffix(".app") }) else { return nil }
+        return name.lowercased().hasPrefix("freecad") ? freecad + ".FreeCAD" : "app:" + name
     }
-    /// 加入清單時用的項目:KiCad 的各個編輯器合成一項
-    public static func entry(for bundleID: String) -> String { match(bundleID, in: [kicad]) ?? bundleID }
 
-    public static func toggled(_ bundleID: String, in list: [String]) -> [String] {
-        match(bundleID, in: list) != nil ? list.filter { match(bundleID, in: [$0]) == nil } : list + [entry(for: bundleID)]
+    public static func match(_ id: String?, in list: [String]) -> String? {
+        guard let id, !id.isEmpty else { return nil }
+        return list.first { !$0.isEmpty && (id == $0 || id.hasPrefix($0 + ".")) }
+    }
+    /// 加入清單時用的項目:同一套軟體的各個 App 合成一項
+    public static func entry(for id: String) -> String { match(id, in: defaults) ?? id }
+
+    public static func adding(_ id: String, to list: [String]) -> [String] {
+        id.isEmpty || match(id, in: list) != nil ? list : list + [entry(for: id)]
+    }
+    public static func removing(_ id: String, from list: [String]) -> [String] { list.filter { match(id, in: [$0]) == nil } }
+
+    /// 從舊版升級:補上當時還沒有的預設 App,保留使用者原有的清單。
+    static func upgrade(_ list: [String], from version: Int) -> [String] {
+        version < 1 ? adding(freecad + ".FreeCAD", to: list) : list
     }
 }

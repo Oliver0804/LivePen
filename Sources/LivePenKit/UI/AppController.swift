@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import ServiceManagement
+import UniformTypeIdentifiers
 
 public final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let store: SettingsStore
@@ -193,14 +194,31 @@ public final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegat
         }
     }
 
-    func toggleAllKeys(_ bundleID: String) {
-        store.value.allKeysApps = AppRule.toggled(bundleID, in: store.value.allKeysApps)
+    func addAllKeysApp(_ id: String) { setAllKeysApps(AppRule.adding(id, to: store.value.allKeysApps)) }
+    func removeAllKeysApp(_ id: String) { setAllKeysApps(AppRule.removing(id, from: store.value.allKeysApps)) }
+    private func setAllKeysApps(_ list: [String]) {
+        store.value.allKeysApps = list
         hud.clear()
+        settingsWindow?.appListChanged()
     }
 
-    static func appName(_ entry: String) -> String? {
-        if entry == AppRule.kicad { return "KiCad" }
-        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry).map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
+    static func ruleID(of r: NSRunningApplication?) -> String? {
+        r.flatMap { AppRule.identify(bundleID: $0.bundleIdentifier, path: ($0.bundleURL ?? $0.executableURL)?.path) }
+    }
+
+    /// 清單項目的名稱與圖示
+    static func appInfo(_ entry: String) -> (name: String, icon: NSImage, installed: Bool) {
+        let ids = [AppRule.kicad: "org.kicad.kicad", AppRule.freecad: "org.freecad.FreeCAD"]
+        let url: URL?
+        if entry.hasPrefix("app:") {
+            let candidate = URL(fileURLWithPath: "/Applications/" + entry.dropFirst(4))
+            url = FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
+        } else {
+            url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: ids[entry] ?? entry)
+        }
+        let file = url?.deletingPathExtension().lastPathComponent ?? (entry.hasPrefix("app:") ? String(entry.dropFirst(4).dropLast(4)) : entry)
+        let name = AppRule.groupName(entry) ?? url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? file
+        return (name, url.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? NSWorkspace.shared.icon(for: .application), url != nil)
     }
 
     /// 鍵盤設定(位置、大小、範圍)改變後,舊內容直接清掉
@@ -214,7 +232,7 @@ public final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegat
     func keyDown(_ keyCode: UInt16, _ mods: Mods, _ isRepeat: Bool) {
         // Esc 正用來離開畫圖模式時不顯示
         if state.isDrawing, keyCode == 53 { return }
-        let listed = AppRule.match(NSWorkspace.shared.frontmostApplication?.bundleIdentifier, in: store.value.allKeysApps) != nil
+        let listed = AppRule.match(Self.ruleID(of: NSWorkspace.shared.frontmostApplication), in: store.value.allKeysApps) != nil
         switch KeyGate.decide(keyCode: keyCode, mods: mods, scope: listed ? .all : store.value.keyScope, keycap: listed, secureInput: demo == nil && IsSecureEventInputEnabled(),
                               ownHotkeys: ownHotkeys, translate: layout.translate) {
         case .purge: hud.clear()
@@ -335,9 +353,12 @@ public final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegat
         add("清除全部筆跡", .clear, enabled: active) { [unowned self] in perform(.clear) }
         menu.addItem(.separator())
         add("顯示鍵盤操作", .toggleKeys, on: s.keysEnabled, enabled: active) { [unowned self] in perform(.toggleKeys) }
-        if s.keyScope == .shortcuts, let front = NSWorkspace.shared.frontmostApplication, let id = front.bundleIdentifier, id != Bundle.main.bundleIdentifier {
-            let name = Self.appName(AppRule.entry(for: id)) ?? front.localizedName ?? id
-            add("在「\(name)」顯示全部按鍵", on: AppRule.match(id, in: s.allKeysApps) != nil, enabled: active && s.keysEnabled) { [unowned self] in toggleAllKeys(id) }
+        if s.keyScope == .shortcuts, let front = NSWorkspace.shared.frontmostApplication, front != .current, let id = Self.ruleID(of: front) {
+            let name = AppRule.groupName(AppRule.entry(for: id)) ?? front.localizedName ?? id
+            let listed = AppRule.match(id, in: s.allKeysApps) != nil
+            add("在「\(name)」顯示每個按鍵", on: listed, enabled: active && s.keysEnabled) { [unowned self] in
+                listed ? removeAllKeysApp(id) : addAllKeysApp(id)
+            }
         }
         add("浮動工具列", .toggleBar, on: s.barEnabled, enabled: active) { [unowned self] in perform(.toggleBar) }
         if s.keysEnabled {
